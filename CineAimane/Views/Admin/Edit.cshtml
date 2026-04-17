@@ -1,4 +1,4 @@
-﻿@model Movie
+@model Movie
 @{
 	ViewData["Title"] = "Edit a Title";
 	if (TempData["CurrentPage"] != null)
@@ -75,6 +75,12 @@
 					<label asp-for="EndDate" class="form-label fw-semibold">End Date <span class="text-danger">*</span></label>
 					<input type="date" asp-for="EndDate" class="form-control form-control-lg" placeholder="Enter end date here" required>
 					<span asp-validation-for="EndDate" class="text-danger d-block mt-2"></span>
+				</div>
+				<div class="col-lg-4 col-md-6">
+					<label class="form-label fw-semibold">Assign to Screen <span class="text-danger">*</span></label>
+					<select name="ScreenId" asp-items="ViewBag.Screens" class="form-select form-select-lg" required>
+						<option value="">-- Select Screen --</option>
+					</select>
 				</div>
 				<div class="col-lg-12">
 					<label asp-for="Overview" class="form-label fw-semibold">Overview <span class="text-danger">*</span></label>

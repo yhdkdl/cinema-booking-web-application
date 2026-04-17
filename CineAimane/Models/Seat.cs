@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace CineAimane.Models
 {
@@ -9,6 +10,7 @@ namespace CineAimane.Models
 		
 		[Required]
 		public int ScreenId { get; set; }
+		[ValidateNever]
 		public virtual Screen Screen { get; set; }
 		
 		[Required]
