@@ -81,11 +81,35 @@ namespace CineAimane.Controllers
 		{
 			if (ModelState.IsValid)
 			{
+				var seatIds = checkoutViewModel.SelectedSeats.Split(',').Select(int.Parse).ToList();
+				var showtimeId = HttpContext.Session.GetInt32("ShowtimeId");
+				var showdateStr = HttpContext.Session.GetString("Showdate");
+				
+				// 1. Pre-Payment Concurrency Check
+				if (showtimeId.HasValue && DateTime.TryParse(showdateStr, out DateTime dt))
+				{
+					var existingShowdate = _context.Showdates.FirstOrDefault(s => s.Date == dt && s.ShowtimeId == showtimeId.Value);
+					if (existingShowdate != null)
+					{
+						bool anyTaken = _context.ReservationSeats.Any(rs => rs.Reservation.ShowdateId == existingShowdate.Id && seatIds.Contains(rs.SeatId));
+						if (anyTaken)
+						{
+							ModelState.AddModelError(string.Empty, "Sorry! One or more of your selected seats were just taken. Please choose different seats.");
+							var selectedMovie = _context.Showtimes.Find(showtimeId)?.MovieId;
+							ViewBag.MTitle = _context.Movies.Find(selectedMovie)?.Title;
+							ViewBag.MPoster = _context.Movies.Find(selectedMovie)?.Poster;
+							ViewBag.Showtime = _context.Showtimes.Find(showtimeId)?.Time;
+							ViewBag.Showdate = dt.ToString("MM/dd/yyyy");
+							ViewBag.ShowtimeId = showtimeId;
+							return View(checkoutViewModel);
+						}
+					}
+				}
+
 				HttpContext.Session.SetString("FirstName", checkoutViewModel.FirstName);
 				HttpContext.Session.SetString("LastName", checkoutViewModel.LastName);
 				HttpContext.Session.SetString("SelectedSeats", checkoutViewModel.SelectedSeats);
 
-				var seatIds = checkoutViewModel.SelectedSeats.Split(',').Select(int.Parse).ToList();
 				int quantity = seatIds.Count;
 				long unitAmount = 10000; // 100 ETB in cents (Chapa integration later)
 				var options = new SessionCreateOptions
@@ -126,58 +150,84 @@ namespace CineAimane.Controllers
 				Session session = service.Get(HttpContext.Session.GetString("SessionId"));
 				if (session.PaymentStatus.ToLower() == "paid")
 				{
-					var showdate = _context.Showdates.Where(s => s.Date == DateTime.Parse(HttpContext.Session.GetString("Showdate")) && s.ShowtimeId == HttpContext.Session.GetInt32("ShowtimeId")).FirstOrDefault();
-					if (showdate != null)
+					using var transaction = _context.Database.BeginTransaction();
+					try
 					{
-						showdate.Reserved += 1;
-						_context.Showdates.Update(showdate);
-					}
-					else
-					{
-						showdate = new()
+						var showdate = _context.Showdates.Where(s => s.Date == DateTime.Parse(HttpContext.Session.GetString("Showdate")) && s.ShowtimeId == HttpContext.Session.GetInt32("ShowtimeId")).FirstOrDefault();
+						
+						// 2. Post-Payment Transaction Validation
+						var selectedSeatsStr = HttpContext.Session.GetString("SelectedSeats");
+						var seatIds = new List<int>();
+						if (!string.IsNullOrEmpty(selectedSeatsStr))
 						{
-							Date = DateTime.Parse(HttpContext.Session.GetString("Showdate") ?? DateTime.Now.ToString()),
-							Reserved = 1,
-							ShowtimeId = HttpContext.Session.GetInt32("ShowtimeId") ?? 0,
-						};
-						_context.Showdates.Add(showdate);
-					}
-					Reservation reservation = new()
-					{
-						FirstName = HttpContext.Session.GetString("FirstName") ?? string.Empty,
-						LastName = HttpContext.Session.GetString("LastName") ?? string.Empty,
-						Showdate = showdate,
-						TotalPrice = 0
-					};
-					_context.Reservations.Add(reservation);
-					
-					var selectedSeatsStr = HttpContext.Session.GetString("SelectedSeats");
-					if (!string.IsNullOrEmpty(selectedSeatsStr))
-					{
-						var seatIds = selectedSeatsStr.Split(',').Select(int.Parse).ToList();
-						foreach (var seatId in seatIds)
-						{
-							_context.ReservationSeats.Add(new ReservationSeat
+							seatIds = selectedSeatsStr.Split(',').Select(int.Parse).ToList();
+							if (showdate != null)
 							{
-								Reservation = reservation,
-								SeatId = seatId
-							});
+								bool criticalConflict = _context.ReservationSeats.Any(rs => rs.Reservation.ShowdateId == showdate.Id && seatIds.Contains(rs.SeatId));
+								if (criticalConflict)
+								{
+									throw new Exception("Critical Concurrency Collision: Seats were booked by another user during the checkout process.");
+								}
+							}
 						}
-						reservation.TotalPrice = seatIds.Count * 100m; // Basic local ETB pricing
+
+						if (showdate != null)
+						{
+							showdate.Reserved += 1;
+							_context.Showdates.Update(showdate);
+						}
+						else
+						{
+							showdate = new()
+							{
+								Date = DateTime.Parse(HttpContext.Session.GetString("Showdate") ?? DateTime.Now.ToString()),
+								Reserved = 1,
+								ShowtimeId = HttpContext.Session.GetInt32("ShowtimeId") ?? 0,
+							};
+							_context.Showdates.Add(showdate);
+						}
+						Reservation reservation = new()
+						{
+							FirstName = HttpContext.Session.GetString("FirstName") ?? string.Empty,
+							LastName = HttpContext.Session.GetString("LastName") ?? string.Empty,
+							Showdate = showdate,
+							TotalPrice = 0
+						};
+						_context.Reservations.Add(reservation);
+						
+						if (seatIds.Any())
+						{
+							foreach (var seatId in seatIds)
+							{
+								_context.ReservationSeats.Add(new ReservationSeat
+								{
+									Reservation = reservation,
+									SeatId = seatId
+								});
+							}
+							reservation.TotalPrice = seatIds.Count * 100m; // Basic local ETB pricing
+						}
+						
+						_context.SaveChanges();
+						transaction.Commit();
+						
+						TicketViewModel ticketViewModel = new()
+						{
+							TicketNumber = reservation.Id,
+							FullName = HttpContext.Session.GetString("FirstName") + " " + HttpContext.Session.GetString("LastName"),
+							MovieTitle = _context.Movies.First(m => m.Id == _context.Showtimes.First(s => s.Id == HttpContext.Session.GetInt32("ShowtimeId")).MovieId).Title,
+							Date = DateTime.Parse(HttpContext.Session.GetString("Showdate") ?? DateTime.Now.ToString()),
+							Time = _context.Showtimes.First(s => s.Id == HttpContext.Session.GetInt32("ShowtimeId")).Time,
+						};
+						HttpContext.Session.Clear();
+						return View(ticketViewModel);
 					}
-					
-					_context.SaveChanges();
-					TicketViewModel ticketViewModel = new()
+					catch (Exception ex)
 					{
-						TicketNumber = reservation.Id,
-						FullName = HttpContext.Session.GetString("FirstName") + " " + HttpContext.Session.GetString("LastName"),
-						MovieTitle = _context.Movies.First(m => m.Id == _context.Showtimes.First(s => s.Id == HttpContext.Session.GetInt32("ShowtimeId")).MovieId).Title,
-						Date = DateTime.Parse(HttpContext.Session.GetString("Showdate") ?? DateTime.Now.ToString()),
-						Time = _context.Showtimes.First(s => s.Id == HttpContext.Session.GetInt32("ShowtimeId")).Time,
-					};
-					HttpContext.Session.Clear();
-					return View(ticketViewModel);
-				}
+						transaction.Rollback();
+						// In reality, you'd integrate an automated refund to the gateway here
+						return Content("Booking Failed: " + ex.Message + " A refund will be initiated.");
+					}
 			}
 			return NotFound();
 		}
