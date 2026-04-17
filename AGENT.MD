@@ -35,7 +35,7 @@ Here are the two reference repositories. **Do not clone them.** Use them only fo
 
 **What I Expect in Your Response:**
 
-Provide a comprehensive, action-oriented guide broken down into **phases**. For each phase, include:
+Provide a comprehensive, action-oriented guide broken down into **phases**. For each phase,it should be in separate branch and after successfully finishing that phase we will commit and move to the next phase with new bracnh created  include:
 
 *   **Goal of the Phase:** A clear description of what will be accomplished.
 *   **Detailed Steps:** Concrete instructions, including code snippets for Controllers, Views, JavaScript, and Data Models.
