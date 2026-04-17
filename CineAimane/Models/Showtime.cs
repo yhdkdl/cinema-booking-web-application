@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace CineAimane.Models
 {
@@ -10,6 +10,8 @@ namespace CineAimane.Models
 		public bool IsDeleted { get; set; } = false;
 		public int MovieId { get; set; }
 		public virtual Movie Movie { get; set; }
+		public int? ScreenId { get; set; }
+		public virtual Screen Screen { get; set; }
 		public virtual ICollection<Showdate> Showdates { get; set; }
 	}
 }

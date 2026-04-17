@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace CineAimane.Models
 {
@@ -11,5 +12,8 @@ namespace CineAimane.Models
 		public string? Email { get; set; }
 		public int ShowdateId { get; set; }
 		public virtual Showdate Showdate { get; set; }
+		[Column(TypeName = "decimal(18,2)")]
+		public decimal TotalPrice { get; set; }
+		public virtual ICollection<ReservationSeat> ReservationSeats { get; set; }
 	}
 }

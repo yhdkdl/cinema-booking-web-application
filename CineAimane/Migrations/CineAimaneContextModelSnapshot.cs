@@ -105,11 +105,86 @@ namespace CineAimane.Migrations
                     b.Property<int>("ShowdateId")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("TotalPrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ShowdateId");
 
                     b.ToTable("Reservations");
+                });
+
+            modelBuilder.Entity("CineAimane.Models.ReservationSeat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"), 1L, 1);
+
+                    b.Property<int>("ReservationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SeatId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReservationId");
+
+                    b.HasIndex("SeatId");
+
+                    b.ToTable("ReservationSeats");
+                });
+
+            modelBuilder.Entity("CineAimane.Models.Screen", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"), 1L, 1);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TotalSeats")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Screens");
+                });
+
+            modelBuilder.Entity("CineAimane.Models.Seat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"), 1L, 1);
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Row")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ScreenId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SeatType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScreenId");
+
+                    b.ToTable("Seats");
                 });
 
             modelBuilder.Entity("CineAimane.Models.Showdate", b =>
@@ -150,6 +225,9 @@ namespace CineAimane.Migrations
                     b.Property<int>("MovieId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ScreenId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Time")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -157,6 +235,8 @@ namespace CineAimane.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MovieId");
+
+                    b.HasIndex("ScreenId");
 
                     b.ToTable("Showtimes");
                 });
@@ -190,8 +270,8 @@ namespace CineAimane.Migrations
                     b.HasData(
                         new
                         {
-                            Id = "ecee7176-9f65-468a-a0e0-544543ccf605",
-                            ConcurrencyStamp = "f6f16544-b679-48ed-8513-d3d960d9507c",
+                            Id = "ea542459-4928-418f-a9da-6af7965ec291",
+                            ConcurrencyStamp = "8115f633-49bc-408c-9a30-4de0ad7ea673",
                             Name = "Admin",
                             NormalizedName = "ADMIN"
                         });
@@ -289,17 +369,17 @@ namespace CineAimane.Migrations
                     b.HasData(
                         new
                         {
-                            Id = "1beea0be-b9a4-4f10-aeb1-8df3cafa6627",
+                            Id = "56daae56-dac9-4f5a-bc95-1df5e2f95493",
                             AccessFailedCount = 0,
-                            ConcurrencyStamp = "f3e57121-53cc-43fb-b4de-196b93964b2a",
+                            ConcurrencyStamp = "438740a0-d158-4baa-a778-19e039d84eb1",
                             Email = "aimanecouissi@gmail.com",
                             EmailConfirmed = true,
                             LockoutEnabled = true,
                             NormalizedEmail = "AIMANECOUISSI@GMAIL.COM",
                             NormalizedUserName = "AIMANECOUISSI",
-                            PasswordHash = "AQAAAAEAACcQAAAAEAKYkGvyrL3xSojbKCgWLskQ18U7vwfdqN87/0iouMCodG1uYPkIyG7ZtNFg337Q0g==",
+                            PasswordHash = "AQAAAAEAACcQAAAAEEDRgt61kPW9FoV1/HvV4smMs5ozKNaRfMfgkFVQ5TTAnBFe5jxubAqNPUKp0774PA==",
                             PhoneNumberConfirmed = false,
-                            SecurityStamp = "14d7aecd-4bca-4688-b2e4-991cee48c967",
+                            SecurityStamp = "01ae24db-221e-4c32-be2e-92c453d7d2ff",
                             TwoFactorEnabled = false,
                             UserName = "aimanecouissi"
                         });
@@ -369,8 +449,8 @@ namespace CineAimane.Migrations
                     b.HasData(
                         new
                         {
-                            UserId = "1beea0be-b9a4-4f10-aeb1-8df3cafa6627",
-                            RoleId = "ecee7176-9f65-468a-a0e0-544543ccf605"
+                            UserId = "56daae56-dac9-4f5a-bc95-1df5e2f95493",
+                            RoleId = "ea542459-4928-418f-a9da-6af7965ec291"
                         });
                 });
 
@@ -404,6 +484,36 @@ namespace CineAimane.Migrations
                     b.Navigation("Showdate");
                 });
 
+            modelBuilder.Entity("CineAimane.Models.ReservationSeat", b =>
+                {
+                    b.HasOne("CineAimane.Models.Reservation", "Reservation")
+                        .WithMany("ReservationSeats")
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CineAimane.Models.Seat", "Seat")
+                        .WithMany()
+                        .HasForeignKey("SeatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Reservation");
+
+                    b.Navigation("Seat");
+                });
+
+            modelBuilder.Entity("CineAimane.Models.Seat", b =>
+                {
+                    b.HasOne("CineAimane.Models.Screen", "Screen")
+                        .WithMany("Seats")
+                        .HasForeignKey("ScreenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Screen");
+                });
+
             modelBuilder.Entity("CineAimane.Models.Showdate", b =>
                 {
                     b.HasOne("CineAimane.Models.Showtime", "Showtime")
@@ -423,7 +533,13 @@ namespace CineAimane.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CineAimane.Models.Screen", "Screen")
+                        .WithMany("Showtimes")
+                        .HasForeignKey("ScreenId");
+
                     b.Navigation("Movie");
+
+                    b.Navigation("Screen");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -479,6 +595,18 @@ namespace CineAimane.Migrations
 
             modelBuilder.Entity("CineAimane.Models.Movie", b =>
                 {
+                    b.Navigation("Showtimes");
+                });
+
+            modelBuilder.Entity("CineAimane.Models.Reservation", b =>
+                {
+                    b.Navigation("ReservationSeats");
+                });
+
+            modelBuilder.Entity("CineAimane.Models.Screen", b =>
+                {
+                    b.Navigation("Seats");
+
                     b.Navigation("Showtimes");
                 });
 

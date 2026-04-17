@@ -1,0 +1,22 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace CineAimane.Models
+{
+	public class Seat
+	{
+		[Key]
+		public int Id { get; set; }
+		
+		[Required]
+		public int ScreenId { get; set; }
+		public virtual Screen Screen { get; set; }
+		
+		[Required]
+		public string Row { get; set; }
+		
+		[Required]
+		public int Number { get; set; }
+		
+		public string SeatType { get; set; } = "Standard"; // VIP, Standard
+	}
+}
