@@ -1,4 +1,4 @@
-﻿using BarcodeLib;
+using BarcodeLib;
 using CineAimane.Data;
 using CineAimane.Models;
 using CineAimane.ViewModels;
@@ -72,6 +72,7 @@ namespace CineAimane.Controllers
 			ViewBag.Showdate = selectedShowdate.ToString("MM/dd/yyyy");
 			HttpContext.Session.SetInt32("ShowtimeId", selectedShowtime);
 			HttpContext.Session.SetString("Showdate", selectedShowdate.ToString());
+			ViewBag.ShowtimeId = selectedShowtime;
 			return View();
 		}
 		[HttpPost]
@@ -82,7 +83,11 @@ namespace CineAimane.Controllers
 			{
 				HttpContext.Session.SetString("FirstName", checkoutViewModel.FirstName);
 				HttpContext.Session.SetString("LastName", checkoutViewModel.LastName);
-				//HttpContext.Session.SetString("Email", checkoutViewModel.Email);
+				HttpContext.Session.SetString("SelectedSeats", checkoutViewModel.SelectedSeats);
+
+				var seatIds = checkoutViewModel.SelectedSeats.Split(',').Select(int.Parse).ToList();
+				int quantity = seatIds.Count;
+				long unitAmount = 10000; // 100 ETB in cents (Chapa integration later)
 				var options = new SessionCreateOptions
 				{
 					LineItems = new List<SessionLineItemOptions>
@@ -91,14 +96,14 @@ namespace CineAimane.Controllers
 						{
 							PriceData = new SessionLineItemPriceDataOptions
 							{
-								UnitAmount = 500,
-								Currency = "usd",
+								UnitAmount = unitAmount,
+								Currency = "etb",
 								ProductData = new SessionLineItemPriceDataProductDataOptions
 								{
 									Name = _context.Movies.Find(_context.Showtimes.Find(HttpContext.Session.GetInt32("ShowtimeId"))?.MovieId)?.Title,
 								},
 							},
-							Quantity = 1,
+							Quantity = quantity,
 						},
 					},
 					Mode = "payment",
@@ -142,8 +147,25 @@ namespace CineAimane.Controllers
 						FirstName = HttpContext.Session.GetString("FirstName") ?? string.Empty,
 						LastName = HttpContext.Session.GetString("LastName") ?? string.Empty,
 						Showdate = showdate,
+						TotalPrice = 0
 					};
 					_context.Reservations.Add(reservation);
+					
+					var selectedSeatsStr = HttpContext.Session.GetString("SelectedSeats");
+					if (!string.IsNullOrEmpty(selectedSeatsStr))
+					{
+						var seatIds = selectedSeatsStr.Split(',').Select(int.Parse).ToList();
+						foreach (var seatId in seatIds)
+						{
+							_context.ReservationSeats.Add(new ReservationSeat
+							{
+								Reservation = reservation,
+								SeatId = seatId
+							});
+						}
+						reservation.TotalPrice = seatIds.Count * 100m; // Basic local ETB pricing
+					}
+					
 					_context.SaveChanges();
 					TicketViewModel ticketViewModel = new()
 					{

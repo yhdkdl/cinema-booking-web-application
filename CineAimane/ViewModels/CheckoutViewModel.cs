@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace CineAimane.ViewModels
 {
@@ -8,6 +8,9 @@ namespace CineAimane.ViewModels
 		public string FirstName { get; set; }
 		[Required]
 		public string LastName { get; set; }
+		[Required]
+		public string SelectedSeats { get; set; }
+		public decimal TotalPrice { get; set; }
 		//[Required]
 		//[EmailAddress]
 		//public string Email { get; set; }
