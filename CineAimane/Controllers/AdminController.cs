@@ -1,4 +1,4 @@
-﻿using CineAimane.Data;
+using CineAimane.Data;
 using CineAimane.Helpers;
 using CineAimane.Helpers.EmailSenderHelper;
 using CineAimane.Models;
@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Web;
 
 namespace CineAimane.Controllers
@@ -145,24 +146,26 @@ namespace CineAimane.Controllers
 		}
 		public IActionResult Add()
 		{
+			ViewBag.Screens = new SelectList(_context.Screens, "Id", "Name");
 			return View();
 		}
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult Add(Movie movie)
+		public IActionResult Add(Movie movie, int ScreenId)
 		{
 			if (ModelState.IsValid)
 			{
 				_context.Movies.Add(movie);
 				_context.SaveChanges();
-				if (Showtimes(movie).Any())
+				if (Showtimes(movie, ScreenId).Any())
 				{
-					_context.Showtimes.AddRange(Showtimes(movie));
+					_context.Showtimes.AddRange(Showtimes(movie, ScreenId));
 				}
 				_context.SaveChanges();
 				TempData["Success"] = "The movie was added successfully";
 				return RedirectToAction(nameof(Add));
 			}
+			ViewBag.Screens = new SelectList(_context.Screens, "Id", "Name", ScreenId);
 			return View(movie);
 		}
 		public IActionResult Movies(string search = "", int page = 1)
@@ -201,11 +204,13 @@ namespace CineAimane.Controllers
 			{
 				return NotFound();
 			}
+			var firstShowtime = _context.Showtimes.FirstOrDefault(s => s.MovieId == movie.Id);
+			ViewBag.Screens = new SelectList(_context.Screens, "Id", "Name", firstShowtime?.ScreenId);
 			return View(movie);
 		}
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult Edit(int id, Movie movie)
+		public IActionResult Edit(int id, Movie movie, int ScreenId)
 		{
 			if (id != movie.Id)
 			{
@@ -215,8 +220,9 @@ namespace CineAimane.Controllers
 			{
 				try
 				{
-					var oldMovie = _context.Movies.Find(movie.Id);
-					if (oldMovie?.Duration != movie.Duration)
+					var oldMovie = _context.Movies.AsNoTracking().FirstOrDefault(m => m.Id == id);
+					var oldScreenId = _context.Showtimes.FirstOrDefault(s => s.MovieId == movie.Id)?.ScreenId;
+					if (oldMovie?.Duration != movie.Duration || oldScreenId != ScreenId)
 					{
 						var showtimesToDelete = _context.Showtimes.Where(s => s.MovieId == movie.Id);
 						if (showtimesToDelete.Any())
@@ -224,9 +230,9 @@ namespace CineAimane.Controllers
 							showtimesToDelete = showtimesToDelete.AsEnumerable().Select(s => { s.IsDeleted = true; return s; }).AsQueryable();
 							_context.UpdateRange(showtimesToDelete);
 						}
-						if (Showtimes(movie).Any())
+						if (Showtimes(movie, ScreenId).Any())
 						{
-							_context.Showtimes.AddRange(Showtimes(movie));
+							_context.Showtimes.AddRange(Showtimes(movie, ScreenId));
 						}
 					}
 					_context.Movies.Update(movie);
@@ -246,6 +252,7 @@ namespace CineAimane.Controllers
 				}
 				return RedirectToAction(nameof(Movies), new { page = CurrentPage() });
 			}
+			ViewBag.Screens = new SelectList(_context.Screens, "Id", "Name", ScreenId);
 			return View(movie);
 		}
 		public IActionResult Delete(int? id)
@@ -320,7 +327,7 @@ namespace CineAimane.Controllers
 		{
 			return _context.Movies.Any(e => e.Id == id);
 		}
-		private static List<Showtime> Showtimes(Movie movie)
+		private static List<Showtime> Showtimes(Movie movie, int? ScreenId)
 		{
 			var duration = movie.Duration.Split(' ');
 			int hours = int.Parse(duration[0][..duration[0].IndexOf('h')]);
@@ -335,6 +342,7 @@ namespace CineAimane.Controllers
 					{
 						Time = time.ToString(),
 						MovieId = movie.Id,
+						ScreenId = ScreenId
 					};
 					showtimes.Add(showtime);
 					time = time.AddHours(hours + 1);
